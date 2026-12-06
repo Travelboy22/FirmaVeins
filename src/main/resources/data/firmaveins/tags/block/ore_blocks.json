@@ -1,0 +1,8 @@
+{
+  "values": [
+    "#c:ores",
+    { "id": "tfc:red_kaolin_clay", "required": false },
+    { "id": "tfc:pink_kaolin_clay", "required": false },
+    { "id": "tfc:white_kaolin_clay", "required": false }
+  ]
+}

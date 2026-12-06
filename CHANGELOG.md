@@ -1,0 +1,64 @@
+# Firma Veins for EMI 1.0.0 (Minecraft 1.21.1, NeoForge)
+
+First release.
+
+## New
+
+- **EMI category "Ore Vein"** (`firmaveins:ore_vein`): one page per TerraFirmaCraft vein. Stock TFC 4.2.16 gives
+  52 pages: 33 cluster veins, 13 disc veins, 5 pipe veins and the kaolin disc.
+- Each page shows the ore grades (one slot per grade, cycling through the rock variants) with each grade's share
+  of the vein's ore blocks, the items each grade drops, the surface hint block, the shape and size (cluster size;
+  disc size and thickness; pipe height, radius, skew and slant), density, rarity (1 in N chunks), the y range or
+  the range from the surface, a depth bar against the world height with sea level marked, the biome groups with a
+  full biome list on hover, "only next to lava" where it applies, and the host rocks.
+- **Lookups:** every ore block, every dropped item, the surface hint and the kaolin clays are recipe outputs, so
+  EMI's "recipes" key on any of them opens their veins. Host rocks are catalysts, so "uses" of a raw rock lists the
+  veins found in it. The prospector's picks (`#c:tools/propick`, through `#firmaveins:vein_finders`) are the
+  category's workstations.
+- **Field Guide button:** opens TFC's Field Guide entry `tfc:the_world/ores_and_minerals` at the ore's page. The
+  page is found from the anchors in the entry's JSON (read from the client resources on each EMI reload), matched
+  to the ore name taken from the block ids (`tfc:ore/rich_hematite` gives `hematite`; kaolin gives `kaolinite`).
+- **`/firmaveins list [filter]`** (permission level 2): one line per vein with shape, rarity, density, height,
+  rock count and placed-feature tags, and the total.
+
+## How it works
+
+- The server builds the list from its registries (`VeinScanner`): every placed feature whose configured feature
+  config is a TFC `IVeinConfig` (`ClusterVeinConfig`, `DiscVeinConfig`, `PipeVeinConfig`, and
+  `KaolinDiscVeinFeature` for kaolin) and that at least one biome places. The numbers come from TFC's parsed
+  `VeinConfig`, so datapack and KubeJS edits show exactly as the game uses them. TFC's `IWeighted` stores weights
+  as running totals; they are turned back into each entry's own weight.
+- Biomes: the biome registry's generation settings give what each biome really places (after NeoForge biome
+  modifiers). Biome modifiers flatten feature tags into plain lists, so the tag a vein came through
+  (`#tfc:in_biome/veins`, `#tfc:in_biome/veins/montane`, `/river`, `/kaolin`, `/collisional_mountains`) is read
+  from the biome's original settings. A vein added to a biome without a tag is listed as "N biomes".
+- Kaolin discs have no block list in their config: the page shows what `KaolinDiscVeinFeature` places (kaolin clay
+  grass on `#tfc:grass`; red, pink and white kaolin clay by depth on `#tfc:kaolin_clay_replaceable`).
+- Drops: each ore and indicator block's loot table is encoded back to JSON and every `minecraft:item` entry is
+  collected, so any table shape works.
+- Network: payload `firmaveins:veins` (play phase, server to client, optional so vanilla-compatible clients can
+  still join), sent from `OnDatapackSyncEvent` on login and after `/reload`. Biome lists are sent once per tag.
+  Stock TFC: about 80 KB. The scan is cached until the next `/reload` or server stop.
+- Client: the data is kept until logout. If it arrives after EMI has already loaded, EMI is asked to reload
+  (`EmiReloadManager`), so pages never go stale.
+
+## For modpack makers
+
+- Client config `config/firmaveins-client.toml`: `show_biome_list` (true), `max_biomes_listed` (16, 0 to 500),
+  `field_guide_button` (true), `show_rock_veins` (true; dikes and gravel veins), `hidden_veins` (list of placed
+  feature ids).
+- Placed-feature tag `#firmaveins:hidden` (empty): hides veins for everyone. With KubeJS:
+  `ServerEvents.tags('worldgen/placed_feature', e => e.add('firmaveins:hidden', 'tfc:vein/gravel'))`.
+- Block tag `#firmaveins:ore_blocks` (`#c:ores` and the kaolin clays): decides which veins count as ore veins for
+  `show_rock_veins`.
+- Item tag `#firmaveins:vein_finders` (`#c:tools/propick`): the category's workstations.
+- Lang keys for names: `firmaveins.vein.<namespace>.<path>` and `firmaveins.group.<namespace>.<path>` (slashes
+  become dots), with a title-case fallback from the id.
+- No KubeJS plugin: the mod reads what KubeJS leaves in the registries, so no script API is needed.
+
+## Requirements
+
+- Minecraft 1.21.1, NeoForge 21.1
+- TerraFirmaCraft 4.2.16 or newer (required, both sides)
+- EMI 1.1 or newer (required on the client; not needed on a dedicated server)
+- The mod must be on the server to send the vein data; a client on a server without it shows no vein pages.
