@@ -24,8 +24,10 @@ generation" plugins for JEI and EMI show nothing in a TFC world. This mod reads 
 - **Height.** The y range, or the range from the surface for veins that follow the terrain (kaolin, the ruby
   marble belt, coal and others). The bar on the right edge shows the range against the whole world height, with
   sea level marked in blue.
-- **Where.** The biome groups that place the vein ("Most biomes", "Mountains", "Rivers and lakes", "Uplands",
-  "Collisional mountains"). Hover it for the full biome list.
+- **Where.** The dimension when it isn't the overworld (for example "Nether"), then the biome groups that place
+  the vein ("Most biomes", "Mountains", "Rivers and lakes", "Uplands", "Collisional mountains"). Biomes that place a
+  vein without one of these groups, like Beneath's Nether veins, are named when they fit, else counted. Hover it
+  for every biome, sorted by the dimension it generates in.
 - **Only next to lava**, for veins that need it (sulfur).
 - **Host rocks.** The rocks the vein replaces.
 
@@ -48,7 +50,8 @@ them to the client:
 - the vein numbers from TFC's own parsed vein configs (cluster, disc, pipe and kaolin disc veins), never from raw
   JSON, so a datapack or KubeJS change to a vein shows exactly as the game uses it;
 - which biomes place each vein from the biome registry (TFC 4.2 biomes are data), through the placed-feature tags
-  `#tfc:in_biome/veins` and `#tfc:in_biome/veins/*`;
+  `#tfc:in_biome/veins` and `#tfc:in_biome/veins/*` or directly (biome modifiers, as Beneath does);
+- which dimension each biome generates in, from the biome sources of the world's loaded dimensions;
 - the drops of every ore block from its loot table.
 
 Only veins that at least one biome places are listed: a vein a pack removed from every biome tag no longer
@@ -103,7 +106,13 @@ ServerEvents.tags('worldgen/placed_feature', event => {
 ### Command
 
 `/firmaveins list [filter]` (permission level 2) prints every vein the server found with its shape, rarity,
-density, height, rock count and biome groups. Stock TFC 4.2.16 has 52.
+density, height, rock count, biome groups, the number of biomes placing it directly and its dimensions. Stock
+TFC 4.2.16 has 52.
+
+### Language keys
+
+Dimension names: `firmaveins.dimension.<namespace>.<path>` (Overworld, Nether and End are included); other
+dimensions fall back to their id in title case.
 
 ## Requirements
 

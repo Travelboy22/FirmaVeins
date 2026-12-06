@@ -6,6 +6,7 @@
 # Dev runs (game, server, worlds, logs; also eula.txt)
 /run/
 /run-server/
+/run-gametest/
 /runs/
 *.log
 

@@ -89,13 +89,28 @@ public class VeinGameTests {
     }
 
     @GameTest(template = T)
+    public static void dimensionsComeFromLoadedLevels(GameTestHelper h) {
+        VeinSyncPayload p = scan(h);
+        java.util.Set<ResourceLocation> levels = new java.util.HashSet<>();
+        h.getLevel().getServer().getAllLevels().forEach(l -> levels.add(l.dimension().location()));
+        h.assertTrue(levels.containsAll(p.dimensionBiomes().keySet()), "dimensions " + p.dimensionBiomes().keySet() + " within " + levels);
+        java.util.Set<ResourceLocation> veinBiomes = new java.util.HashSet<>();
+        p.groupBiomes().values().forEach(veinBiomes::addAll);
+        p.veins().forEach(v -> veinBiomes.addAll(v.directBiomes()));
+        p.dimensionBiomes().values().forEach(list -> h.assertTrue(veinBiomes.containsAll(list), "only vein biomes are sent"));
+        FirmaVeins.LOGGER.info("Firma Veins test: vein biomes by dimension {}", p.dimensionBiomes().keySet());
+        h.succeed();
+    }
+
+    @GameTest(template = T)
     public static void payloadRoundTrip(GameTestHelper h) {
         VeinSyncPayload p = scan(h);
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         VeinSyncPayload.STREAM_CODEC.encode(buf, p);
         int bytes = buf.readableBytes();
         VeinSyncPayload back = VeinSyncPayload.STREAM_CODEC.decode(buf);
-        h.assertTrue(back.veins().size() == p.veins().size() && back.groupBiomes().equals(p.groupBiomes()), "round trip");
+        h.assertTrue(back.veins().size() == p.veins().size() && back.groupBiomes().equals(p.groupBiomes())
+            && back.dimensionBiomes().equals(p.dimensionBiomes()), "round trip");
         h.assertTrue(back.veins().get(0).hosts().equals(p.veins().get(0).hosts()), "hosts survive");
         h.assertTrue(bytes < 1_000_000, "payload under 1 MB, got " + bytes);
         FirmaVeins.LOGGER.info("Firma Veins test: payload is {} bytes", bytes);

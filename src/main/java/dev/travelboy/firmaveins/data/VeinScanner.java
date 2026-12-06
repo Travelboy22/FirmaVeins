@@ -35,6 +35,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -130,7 +131,27 @@ public final class VeinScanner {
 
         Map<ResourceLocation, List<ResourceLocation>> groups = new LinkedHashMap<>();
         groupBiomes.forEach((k, v) -> groups.put(k, List.copyOf(v)));
-        return new VeinSyncPayload(veins, groups);
+        return new VeinSyncPayload(veins, groups, dimensionBiomes(server, groupBiomes, veinDirect));
+    }
+
+    /**
+     * For each loaded dimension, the vein biomes its biome source can produce. Biomes are data and belong to no
+     * dimension by themselves; this is what tells the Nether's veins (Beneath) apart from the overworld's.
+     */
+    private static Map<ResourceLocation, List<ResourceLocation>> dimensionBiomes(MinecraftServer server,
+            Map<ResourceLocation, Set<ResourceLocation>> groupBiomes, Map<ResourceLocation, Set<ResourceLocation>> veinDirect) {
+        Set<ResourceLocation> veinBiomes = new LinkedHashSet<>();
+        groupBiomes.values().forEach(veinBiomes::addAll);
+        veinDirect.values().forEach(veinBiomes::addAll);
+        Map<ResourceLocation, List<ResourceLocation>> out = new LinkedHashMap<>();
+        for (ServerLevel level : server.getAllLevels()) {
+            Set<ResourceLocation> here = new TreeSet<>();
+            for (Holder<Biome> biome : level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes()) {
+                biome.unwrapKey().map(ResourceKey::location).filter(veinBiomes::contains).ifPresent(here::add);
+            }
+            if (!here.isEmpty()) out.put(level.dimension().location(), List.copyOf(here));
+        }
+        return out;
     }
 
     private static boolean isVein(PlacedFeature placed) {

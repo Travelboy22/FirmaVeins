@@ -57,7 +57,7 @@ public class FirmaVeins {
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
         // optional(): vanilla-compatible, a client without the mod can still connect
-        event.registrar("1").optional().playToClient(VeinSyncPayload.TYPE, VeinSyncPayload.STREAM_CODEC,
+        event.registrar("2").optional().playToClient(VeinSyncPayload.TYPE, VeinSyncPayload.STREAM_CODEC,
             (payload, context) -> ClientVeinData.receive(payload));
     }
 

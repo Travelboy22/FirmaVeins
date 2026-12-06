@@ -1,4 +1,31 @@
-# Firma Veins for EMI 1.0.0 (Minecraft 1.21.1, NeoForge)
+# Firma Veins for EMI 1.0.1 (Minecraft 1.21.1, NeoForge)
+
+## New
+
+- **Dimensions on vein pages.** The "Where" line starts with the dimension when a vein is not an overworld vein
+  ("Where: Nether: 5 biomes"). The tooltip lists every biome grouped by dimension ("Overworld, 125 biomes:",
+  "Nether, 5 biomes:"), and biomes that no dimension of the world generates are listed separately.
+- **Veins placed without a tag are named.** Veins a biome modifier adds straight to biomes (Beneath's 7 Nether
+  veins) used to show only a count. Their biomes are now named on the page when the names fit in three lines, and
+  always in the tooltip.
+- `/firmaveins list` also prints how many biomes place each vein directly and the dimensions it generates in.
+
+## How it works
+
+- The server reads each loaded dimension's biome source (`possibleBiomes()`) and sends, per dimension, the vein
+  biomes it can produce (`VeinSyncPayload.dimensionBiomes`). Biomes are data and belong to no dimension by
+  themselves, so this is the only reliable source.
+- The network payload changed, so its version is now `2`. A 1.0.0 client on a 1.0.1 server (or the other way
+  round) simply gets no vein pages instead of an error.
+- GameTests run in their own folder (`run-gametest`), so mods put in `run/mods` for client tests don't change the
+  vein count. New test: dimensions come only from loaded levels and only vein biomes are sent.
+
+## Tested
+
+- With Beneath 2.0.5 in a TFC world: 59 veins (52 TFC, 7 Beneath), every Beneath vein in the Nether over its 5
+  biomes; TFC veins in the Overworld. GameTests 5 of 5.
+
+# Firma Veins for EMI 1.0.0
 
 First release.
 

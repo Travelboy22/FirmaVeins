@@ -52,6 +52,9 @@ public class VeinEmiRecipe implements EmiRecipe {
     private static final int MAX_GRADES = 4;
     private static final int ROCKS_PER_ROW = 8;
     private static final int MAX_ROCK_ROWS = 2;
+    /** Biomes that place a vein without a tag are named on the page up to this many, else counted. */
+    private static final int MAX_NAMED_BIOMES = 6;
+    private static final ResourceLocation OVERWORLD = ResourceLocation.withDefaultNamespace("overworld");
     private static final TagKey<Block> ORE_BLOCKS = TagKey.create(Registries.BLOCK, FirmaVeins.id("ore_blocks"));
 
     private final VeinInfo vein;
@@ -184,21 +187,31 @@ public class VeinEmiRecipe implements EmiRecipe {
         return 5 + (whereLines().size() - 1) + (vein.nearLava() ? 1 : 0);
     }
 
-    /** The "Where" line, wrapped to at most two lines (the second shortened with "..." if needed). */
+    /**
+     * The "Where" line wrapped at commas to at most three lines. Biomes placed without a tag are named when that
+     * fits, else counted (their names stay in the tooltip).
+     */
     private List<String> whereLines() {
+        List<String> named = wrap(whereLine(true).getString());
+        return named != null ? named : java.util.Objects.requireNonNullElseGet(wrap(whereLine(false).getString()),
+            () -> List.of(Minecraft.getInstance().font.plainSubstrByWidth(whereLine(false).getString(), WIDTH - 17) + "..."));
+    }
+
+    /** The text wrapped at ", " (or ": ") into at most three lines, or null if it doesn't fit. */
+    private static List<String> wrap(String text) {
         Font font = Minecraft.getInstance().font;
         int maxWidth = WIDTH - 14;
-        String text = whereLine().getString();
+        String rest = text;
         List<String> out = new ArrayList<>();
-        if (font.width(text) <= maxWidth) {
-            out.add(text);
-            return out;
+        while (font.width(rest) > maxWidth && out.size() < 2) {
+            String fits = font.plainSubstrByWidth(rest, maxWidth);
+            int cut = fits.lastIndexOf(", ");
+            if (cut <= 0) cut = fits.lastIndexOf(": ");
+            if (cut <= 0) return null;
+            out.add(rest.substring(0, cut + 1));
+            rest = "  " + rest.substring(cut + 1).trim();
         }
-        int cut = text.lastIndexOf(", ", font.plainSubstrByWidth(text, maxWidth).length());
-        if (cut <= 0) cut = font.plainSubstrByWidth(text, maxWidth).length() - 1;
-        out.add(text.substring(0, cut + 1));
-        String rest = "  " + text.substring(cut + 1).trim();
-        if (font.width(rest) > maxWidth) rest = font.plainSubstrByWidth(rest, maxWidth - font.width("...")) + "...";
+        if (font.width(rest) > maxWidth) return null;
         out.add(rest);
         return out;
     }
@@ -290,7 +303,7 @@ public class VeinEmiRecipe implements EmiRecipe {
         for (String part : whereLines()) {
             widgets.addText(Component.literal(part), 0, y, TEXT, false);
             List<Component> tip = new ArrayList<>();
-            tip.add(whereLine());
+            tip.add(whereLine(true));
             tip.addAll(whereTip);
             widgets.addTooltipText(tip, 0, y - 1, WIDTH - 14, 10);
             y += 10;
@@ -362,12 +375,39 @@ public class VeinEmiRecipe implements EmiRecipe {
         return Component.translatable("firmaveins.height.tooltip").withStyle(ChatFormatting.GRAY);
     }
 
-    private Component whereLine() {
+    /** Every biome that places this vein, through a tag or directly. */
+    private Set<ResourceLocation> allBiomes() {
+        Set<ResourceLocation> biomes = new LinkedHashSet<>();
+        for (ResourceLocation group : vein.groups()) biomes.addAll(ClientVeinData.biomesOf(group));
+        biomes.addAll(vein.directBiomes());
+        return biomes;
+    }
+
+    /**
+     * "Where: " then the dimension when it isn't only the overworld ("Nether: "), then the biome groups, and the
+     * biomes that place the vein without a tag: by name when there are a few (Beneath's Nether veins), else counted.
+     */
+    private Component whereLine(boolean nameBiomes) {
         List<Component> names = new ArrayList<>();
         for (ResourceLocation group : vein.groups()) names.add(groupName(group));
-        if (!vein.directBiomes().isEmpty()) names.add(Component.translatable("firmaveins.where.direct", vein.directBiomes().size()));
+        if (!vein.directBiomes().isEmpty()) {
+            if (nameBiomes && vein.directBiomes().size() <= MAX_NAMED_BIOMES) {
+                for (ResourceLocation biome : vein.directBiomes()) names.add(biomeName(biome));
+            } else {
+                names.add(Component.translatable("firmaveins.where.direct", vein.directBiomes().size()));
+            }
+        }
         if (names.isEmpty()) return Component.translatable("firmaveins.where.none");
         MutableComponent joined = Component.empty();
+        Set<ResourceLocation> dimensions = ClientVeinData.byDimension(allBiomes()).keySet();
+        if (!dimensions.isEmpty() && !dimensions.equals(Set.of(OVERWORLD))) {
+            int i = 0;
+            for (ResourceLocation dimension : dimensions) {
+                if (i++ > 0) joined.append(", ");
+                joined.append(dimensionName(dimension));
+            }
+            joined.append(": ");
+        }
         for (int i = 0; i < names.size(); i++) {
             if (i > 0) joined.append(", ");
             joined.append(names.get(i));
@@ -375,38 +415,62 @@ public class VeinEmiRecipe implements EmiRecipe {
         return Component.translatable("firmaveins.where", joined);
     }
 
+    /** The groups with their biome counts, then the biomes by dimension (and any that no dimension generates). */
     private List<Component> whereTooltip() {
-        Set<ResourceLocation> biomes = new LinkedHashSet<>();
         List<Component> tip = new ArrayList<>();
         for (ResourceLocation group : vein.groups()) {
-            List<ResourceLocation> list = ClientVeinData.biomesOf(group);
-            biomes.addAll(list);
-            tip.add(Component.translatable("firmaveins.where.group", groupName(group), list.size())
+            tip.add(Component.translatable("firmaveins.where.group", groupName(group), ClientVeinData.biomesOf(group).size())
                 .withStyle(ChatFormatting.GRAY));
         }
-        biomes.addAll(vein.directBiomes());
-        if (FirmaVeinsConfig.SHOW_BIOME_LIST.get() && !biomes.isEmpty()) {
-            tip.add(Component.translatable("firmaveins.where.biomes", biomes.size()).withStyle(ChatFormatting.GOLD));
-            int max = FirmaVeinsConfig.MAX_BIOMES_LISTED.get();
-            int i = 0;
-            StringBuilder row = new StringBuilder();
-            for (ResourceLocation biome : biomes) {
-                if (i++ >= max) break;
-                String name = Component.translatableWithFallback("biome." + biome.getNamespace() + "." + biome.getPath(),
-                    pretty(biome.getPath())).getString();
-                if (row.length() > 0 && row.length() + name.length() > 40) {
-                    tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
-                    row.setLength(0);
-                }
-                if (row.length() > 0) row.append(", ");
-                row.append(name);
-            }
-            if (row.length() > 0) tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
-            if (biomes.size() > max) {
-                tip.add(Component.translatable("firmaveins.where.more", biomes.size() - max).withStyle(ChatFormatting.DARK_GRAY));
-            }
+        if (!vein.directBiomes().isEmpty()) {
+            tip.add(Component.translatable("firmaveins.where.direct.tooltip", vein.directBiomes().size()).withStyle(ChatFormatting.GRAY));
+        }
+        Set<ResourceLocation> biomes = allBiomes();
+        if (!FirmaVeinsConfig.SHOW_BIOME_LIST.get() || biomes.isEmpty()) return tip;
+        Map<ResourceLocation, List<ResourceLocation>> byDimension = ClientVeinData.byDimension(biomes);
+        Set<ResourceLocation> nowhere = new LinkedHashSet<>(biomes);
+        byDimension.values().forEach(nowhere::removeAll);
+        byDimension.forEach((dimension, list) -> {
+            tip.add(Component.translatable("firmaveins.where.dimension", dimensionName(dimension), list.size()).withStyle(ChatFormatting.GOLD));
+            addBiomeRows(tip, list);
+        });
+        if (!nowhere.isEmpty()) {
+            tip.add(Component.translatable("firmaveins.where.nowhere", nowhere.size()).withStyle(ChatFormatting.GOLD));
+            addBiomeRows(tip, nowhere);
         }
         return tip;
+    }
+
+    /** Biome names, a few per line, up to the configured limit, then "and N more". */
+    private static void addBiomeRows(List<Component> tip, java.util.Collection<ResourceLocation> biomes) {
+        int max = FirmaVeinsConfig.MAX_BIOMES_LISTED.get();
+        int i = 0;
+        StringBuilder row = new StringBuilder();
+        for (ResourceLocation biome : biomes) {
+            if (i++ >= max) break;
+            String name = biomeName(biome).getString();
+            if (row.length() > 0 && row.length() + name.length() > 40) {
+                tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
+                row.setLength(0);
+            }
+            if (row.length() > 0) row.append(", ");
+            row.append(name);
+        }
+        if (row.length() > 0) tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
+        if (biomes.size() > max) {
+            tip.add(Component.translatable("firmaveins.where.more", biomes.size() - max).withStyle(ChatFormatting.DARK_GRAY));
+        }
+    }
+
+    static Component biomeName(ResourceLocation biome) {
+        return Component.translatableWithFallback("biome." + biome.getNamespace() + "." + biome.getPath(), pretty(biome.getPath()));
+    }
+
+    /** {@code firmaveins.dimension.<namespace>.<path>} if translated, else the path in title case. */
+    static Component dimensionName(ResourceLocation dimension) {
+        String path = dimension.getPath();
+        return Component.translatableWithFallback("firmaveins.dimension." + dimension.getNamespace() + "." + path.replace('/', '.'),
+            pretty(path.substring(path.lastIndexOf('/') + 1)));
     }
 
     // ---- names and helpers ----

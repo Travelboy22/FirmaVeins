@@ -44,6 +44,8 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             sourceSet = sourceSets.gametest
+            // own folder, so mods dropped into run/mods for client tests (Beneath) don't change the vein count
+            gameDirectory = project.file('run-gametest')
             systemProperty 'neoforge.enabledGameTestNamespaces', 'firmaveins'
         }
         configureEach { logLevel = org.slf4j.event.Level.INFO }

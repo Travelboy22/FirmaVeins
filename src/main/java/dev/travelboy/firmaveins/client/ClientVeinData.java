@@ -1,5 +1,8 @@
 package dev.travelboy.firmaveins.client;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,14 +22,14 @@ import net.neoforged.neoforge.common.NeoForge;
  * loading with an older one, {@code EmiReloadHook} asks it to rebuild.
  */
 public final class ClientVeinData {
-    private static volatile VeinSyncPayload data = new VeinSyncPayload(List.of(), Map.of());
+    private static volatile VeinSyncPayload data = VeinSyncPayload.EMPTY;
     private static volatile int version;
 
     private ClientVeinData() {}
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
-            data = new VeinSyncPayload(List.of(), Map.of());
+            data = VeinSyncPayload.EMPTY;
             version++;
         });
     }
@@ -45,6 +48,20 @@ public final class ClientVeinData {
     /** Biomes that use a placed-feature tag; empty when no biome uses it. */
     public static List<ResourceLocation> biomesOf(ResourceLocation group) {
         return data.groupBiomes().getOrDefault(group, List.of());
+    }
+
+    /**
+     * The dimensions each of these biomes generates in, in the server's dimension order, each with the biomes of the
+     * list it holds. Biomes no dimension produces are left out.
+     */
+    public static Map<ResourceLocation, List<ResourceLocation>> byDimension(Collection<ResourceLocation> biomes) {
+        Map<ResourceLocation, List<ResourceLocation>> out = new LinkedHashMap<>();
+        data.dimensionBiomes().forEach((dimension, inDimension) -> {
+            List<ResourceLocation> here = new ArrayList<>();
+            for (ResourceLocation biome : biomes) if (inDimension.contains(biome)) here.add(biome);
+            if (!here.isEmpty()) out.put(dimension, here);
+        });
+        return out;
     }
 
     public static int version() {
