@@ -6,8 +6,6 @@ name: Publish to CurseForge
 # gradle.properties and the file's changelog from CHANGELOG.md, so a new
 # release only needs those two updated.
 # Needs the repository secret CURSEFORGE_TOKEN (a CurseForge author API token).
-# TODO: replace CURSEFORGE_PROJECT_ID below with the project id once the
-# CurseForge project exists.
 
 on:
   workflow_dispatch:
@@ -34,7 +32,7 @@ jobs:
       - name: Upload to CurseForge
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          curseforge-id: CURSEFORGE_PROJECT_ID
+          curseforge-id: 1860142
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           files: build/libs/${{ steps.mod.outputs.id }}-${{ steps.mod.outputs.version }}+1.21.1.jar
           name: FirmaVeins-${{ steps.mod.outputs.version }}-neoforge-1.21.1.jar
