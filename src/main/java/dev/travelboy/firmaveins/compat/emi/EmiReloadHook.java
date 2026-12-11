@@ -15,8 +15,11 @@ public final class EmiReloadHook {
 
     public static void onNewData() {
         try {
-            // status 0: EMI has not started loading for this world yet and will read the new data itself
-            if (EmiReloadManager.getStatus() != 0 && FirmaVeinsEmiPlugin.builtVersion() != ClientVeinData.version()) {
+            // status 0: EMI has not started loading yet. A build from before this session began is the last world's:
+            // EMI rebuilds on its own when a world is joined, so asking here as well would build twice on a rejoin.
+            int built = FirmaVeinsEmiPlugin.builtVersion();
+            if (EmiReloadManager.getStatus() != 0 && built >= ClientVeinData.sessionStart()
+                    && built != ClientVeinData.version()) {
                 EmiReloadManager.reload();
             }
         } catch (LinkageError e) {

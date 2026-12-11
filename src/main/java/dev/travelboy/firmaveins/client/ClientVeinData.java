@@ -24,6 +24,8 @@ import net.neoforged.neoforge.common.NeoForge;
 public final class ClientVeinData {
     private static volatile VeinSyncPayload data = VeinSyncPayload.EMPTY;
     private static volatile int version;
+    /** {@link #version} when this world or server session began; EMI builds from before it belong to an old world. */
+    private static volatile int sessionStart;
 
     private ClientVeinData() {}
 
@@ -31,6 +33,7 @@ public final class ClientVeinData {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             data = VeinSyncPayload.EMPTY;
             version++;
+            sessionStart = version;
         });
     }
 
@@ -66,5 +69,9 @@ public final class ClientVeinData {
 
     public static int version() {
         return version;
+    }
+
+    public static int sessionStart() {
+        return sessionStart;
     }
 }

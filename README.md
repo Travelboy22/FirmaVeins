@@ -48,7 +48,9 @@ The server reads the veins from its worldgen registries when a player joins and 
 them to the client:
 
 - the vein numbers from TFC's own parsed vein configs (cluster, disc, pipe and kaolin disc veins), never from raw
-  JSON, so a datapack or KubeJS change to a vein shows exactly as the game uses it;
+  JSON, so a datapack or KubeJS change to a vein shows exactly as the game uses it (Minecraft loads worldgen data
+  only with the world, so a changed vein shows after a restart; tag changes such as `#firmaveins:hidden` show
+  after `/reload`);
 - which biomes place each vein from the biome registry (TFC 4.2 biomes are data), through the placed-feature tags
   `#tfc:in_biome/veins` and `#tfc:in_biome/veins/*` or directly (biome modifiers, as Beneath does);
 - which dimension each biome generates in, from the biome sources of the world's loaded dimensions;

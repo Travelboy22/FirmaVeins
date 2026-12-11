@@ -1,3 +1,22 @@
+# Firma Veins for EMI 1.0.3 (Minecraft 1.21.1, NeoForge)
+
+## Fixed
+
+- Rejoining a server (or opening a world after leaving another) rebuilt EMI twice: once because Firma Veins saw
+  EMI's build from the last world and asked for a new one, and once more by EMI itself for the new world. About 3
+  seconds of extra loading on every rejoin. Firma Veins now only asks EMI to rebuild when EMI has already built for
+  the current world, as after a `/reload`. Nothing changes on the pages.
+
+## Tested (two players on a dedicated server)
+
+- Two dev clients on a local dedicated server, with Beneath, Firmalife and KubeJS on all three: both get the full
+  vein list on join (59 pages).
+- `/reload` after a KubeJS tag change (un-hiding the granite dike): both clients rebuild EMI once and show 60.
+- A player who left, missed a `/reload` that hid two more veins and rejoined sees the new list (58); so does the
+  player who stayed.
+- Joins and leaves log no errors on either side.
+- Worldgen data (the vein configs themselves) only loads with the world, so a `/reload` cannot change a vein's
+  numbers; tag changes (`#firmaveins:hidden`) do apply on `/reload`.
 # Firma Veins for EMI 1.0.2 (Minecraft 1.21.1, NeoForge)
 
 ## Fixed
