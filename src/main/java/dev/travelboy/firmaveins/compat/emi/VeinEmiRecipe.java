@@ -108,7 +108,7 @@ public class VeinEmiRecipe implements EmiRecipe {
             float[] s = shareByGrade.get(e.getKey());
             grades.add(new Grade(blocks, s[0] < 0 ? -1 : s[0] / Math.max(1, s[1]), drops));
             for (ResourceLocation b : e.getValue()) {
-                if (BuiltInRegistries.BLOCK.get(b).builtInRegistryHolder().is(ORE_BLOCKS)) ore = true;
+                if (isOreBlock(b)) ore = true;
             }
         }
         this.hasOre = ore;
@@ -138,7 +138,18 @@ public class VeinEmiRecipe implements EmiRecipe {
         return grades.isEmpty();
     }
 
-    /** False for veins that only place rock, gravel or the like (no block in {@code #firmaveins:ore_blocks}). */
+    /**
+     * A block counts as ore if it is in {@code #firmaveins:ore_blocks} ({@code #c:ores} and the kaolin clays) or its
+     * id names it an ore ({@code beneath:ore/nether_cursecoal}, {@code minecraft:nether_quartz_ore}): addons don't
+     * always tag their ores, and Beneath's Nether ores are in no ore tag at all.
+     */
+    static boolean isOreBlock(ResourceLocation id) {
+        if (BuiltInRegistries.BLOCK.get(id).builtInRegistryHolder().is(ORE_BLOCKS)) return true;
+        String path = id.getPath();
+        return path.startsWith("ore/") || path.contains("/ore/") || path.endsWith("_ore") || path.startsWith("ore_");
+    }
+
+    /** False for veins that only place rock, gravel or the like (no block that {@link #isOreBlock} accepts). */
     boolean hasOre() {
         return hasOre;
     }

@@ -1,3 +1,26 @@
+# Firma Veins for EMI 1.0.2 (Minecraft 1.21.1, NeoForge)
+
+## Fixed
+
+- With `show_rock_veins = false`, addon ore veins whose blocks are in no ore tag were hidden as if they were rock
+  veins. Beneath's Nether ores (`beneath:ore/...`, `minecraft:nether_quartz_ore`) are in no `#c:ores` tag, so 6 of
+  its 7 veins disappeared. A block now also counts as ore when its id names it one (`ore/...`, `.../ore/...`,
+  `..._ore`, `ore_...`), besides `#firmaveins:ore_blocks`. Beneath's crackrack pipe still counts as a rock vein.
+  The option is off by default, so default setups were not affected.
+
+## Tested (full test pass)
+
+- Clean build; GameTests 6 of 6, including a new one that checks every TFC vein against its JSON file (rarity,
+  density, y range, size, height, radius, near lava, surface projection, every host rock with its ore shares, and
+  the surface hint): 52 of 52 match.
+- Local dedicated server with a dev client joining, both with Beneath, Firmalife and KubeJS: 60 veins after a
+  KubeJS script hid the gravel vein; the same script's data change to Surface Hematite (1 in 77, 55%, y 10 to 111)
+  showed on its page; Firmalife chromite and Beneath Nether gold pages open from their nuggets and ores; lookups
+  from ore block, ore item and small nugget work; all 60 pages render with no errors.
+- `/reload` after hiding one more vein: the server rescans (59), the client rebuilds EMI once (59 pages), no errors.
+- Client config: `show_rock_veins = false` with `hidden_veins = ["tfc:vein/emerald"]` gives 55 pages (before this
+  fix: 50).
+
 # Firma Veins for EMI 1.0.1 (Minecraft 1.21.1, NeoForge)
 
 ## New

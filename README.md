@@ -78,7 +78,7 @@ pages.
 | Tag | Type | Default | Use |
 |---|---|---|---|
 | `#firmaveins:hidden` | placed feature (`worldgen/placed_feature`) | empty | Veins listed here get no page, for every player. |
-| `#firmaveins:ore_blocks` | block | `#c:ores` and the three kaolin clays | A vein counts as an ore vein (for `show_rock_veins`) if it places one of these. |
+| `#firmaveins:ore_blocks` | block | `#c:ores` and the three kaolin clays | A vein counts as an ore vein (for `show_rock_veins`) if it places one of these, or a block whose id names it an ore (`ore/...`, `..._ore`), since some addons don't tag their ores. |
 | `#firmaveins:vein_finders` | item | `#c:tools/propick` | Shown as the category's workstations; their uses list every vein. |
 
 ### Names
@@ -130,7 +130,7 @@ dimensions fall back to their id in title case.
 ```
 
 The jar is written to `build/libs/firmaveins-<version>+1.21.1.jar`. `./gradlew runGameTestServer` runs the
-GameTests in `src/gametest` (vein count, the numbers of several veins against TFC's JSON, the network round trip).
+GameTests in `src/gametest` (vein count, every TFC vein against its JSON file, the network round trip, dimensions).
 `./gradlew runClient` starts a dev client with TFC, Patchouli and EMI.
 
 ## Branches

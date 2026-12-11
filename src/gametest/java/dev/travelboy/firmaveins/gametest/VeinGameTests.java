@@ -55,6 +55,91 @@ public class VeinGameTests {
         h.succeed();
     }
 
+    /**
+     * Every TFC vein against its own JSON file, as the server's resource manager loads it: rarity, density, y range,
+     * size, height, radius, near_lava, surface projection, every host rock with its ores and weights, and the
+     * indicator. This is what each EMI page is built from.
+     */
+    @GameTest(template = T)
+    public static void everyTfcVeinMatchesItsJson(GameTestHelper h) {
+        VeinSyncPayload p = scan(h);
+        var resources = h.getLevel().getServer().getResourceManager()
+            .listResources("worldgen/configured_feature/vein", rl -> rl.getNamespace().equals("tfc") && rl.getPath().endsWith(".json"));
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        int checked = 0;
+        for (var entry : resources.entrySet()) {
+            String path = entry.getKey().getPath();
+            String name = path.substring(path.lastIndexOf('/') + 1, path.length() - 5);
+            com.google.gson.JsonObject c;
+            try (var reader = entry.getValue().openAsReader()) {
+                c = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("config");
+            } catch (Exception e) {
+                problems.add(name + ": unreadable " + e);
+                continue;
+            }
+            VeinInfo v = p.veins().stream().filter(x -> x.id().getPath().equals("vein/" + name)).findFirst().orElse(null);
+            if (v == null) { problems.add(name + ": no vein"); continue; }
+            checked++;
+            check(problems, name, "rarity", c.get("rarity").getAsInt(), v.rarity());
+            if (c.has("density")) check(problems, name, "density", Math.round(c.get("density").getAsFloat() * 1000), Math.round(v.density() * 1000));
+            check(problems, name, "min_y", c.get("min_y").getAsInt(), v.minY());
+            check(problems, name, "max_y", c.get("max_y").getAsInt(), v.maxY());
+            check(problems, name, "near_lava", c.has("near_lava") && c.get("near_lava").getAsBoolean() ? 1 : 0, v.nearLava() ? 1 : 0);
+            check(problems, name, "project", c.has("project") && c.get("project").getAsBoolean() ? 1 : 0, v.projected() ? 1 : 0);
+            if (c.has("size")) check(problems, name, "size", c.get("size").getAsInt(), v.size());
+            if (c.has("height")) check(problems, name, "height", c.get("height").getAsInt(), v.height());
+            if (c.has("radius")) check(problems, name, "radius", c.get("radius").getAsInt(), v.radius());
+            // Hosts: each replaced block gets the "with" list, weights relative (default 1)
+            int hostCount = 0;
+            for (var b : c.getAsJsonArray("blocks")) {
+                var with = b.getAsJsonObject().getAsJsonArray("with");
+                java.util.Map<String, Float> expected = new java.util.LinkedHashMap<>();
+                float total = 0;
+                for (var w : with) {
+                    float weight = w.getAsJsonObject().has("weight") ? w.getAsJsonObject().get("weight").getAsFloat() : 1f;
+                    expected.merge(w.getAsJsonObject().get("block").getAsString(), weight, Float::sum);
+                    total += weight;
+                }
+                for (var r : b.getAsJsonObject().getAsJsonArray("replace")) {
+                    hostCount++;
+                    String rock = r.getAsString();
+                    VeinInfo.Host host = v.hosts().stream().filter(x -> x.rock().toString().equals(rock)).findFirst().orElse(null);
+                    if (host == null) { problems.add(name + ": missing host " + rock); continue; }
+                    float hostTotal = 0;
+                    for (VeinInfo.WeightedBlock w : host.ores()) hostTotal += w.weight();
+                    for (var e : expected.entrySet()) {
+                        float got = 0;
+                        for (VeinInfo.WeightedBlock w : host.ores()) if (w.block().toString().equals(e.getKey())) got = w.weight() / hostTotal;
+                        if (Math.abs(got - e.getValue() / total) > 1e-3) problems.add(name + ": " + rock + " -> " + e.getKey() + " share " + got);
+                    }
+                    if (host.ores().size() != expected.size()) problems.add(name + ": " + rock + " has " + host.ores().size() + " ores");
+                }
+            }
+            if (!"kaolin".equals(v.shape())) check(problems, name, "hosts", hostCount, v.hosts().size());
+            if (c.has("indicator")) {
+                var ind = c.getAsJsonObject("indicator");
+                if (v.indicator() == null) problems.add(name + ": no indicator");
+                else {
+                    check(problems, name, "indicator rarity", ind.get("rarity").getAsInt(), v.indicator().rarity());
+                    check(problems, name, "indicator depth", ind.get("depth").getAsInt(), v.indicator().depth());
+                    String block = ind.getAsJsonArray("blocks").get(0).getAsJsonObject().get("block").getAsString();
+                    if (v.indicator().blocks().stream().noneMatch(w -> w.block().toString().equals(block))) problems.add(name + ": indicator block " + block);
+                }
+            } else if (v.indicator() != null) {
+                problems.add(name + ": unexpected indicator");
+            }
+        }
+        FirmaVeins.LOGGER.info("Firma Veins test: checked {} TFC veins against their JSON, {} problems", checked, problems.size());
+        problems.forEach(x -> FirmaVeins.LOGGER.error("Firma Veins test: {}", x));
+        h.assertTrue(checked == 52, "52 vein files checked, got " + checked);
+        h.assertTrue(problems.isEmpty(), problems.size() + " mismatches, first: " + (problems.isEmpty() ? "" : problems.get(0)));
+        h.succeed();
+    }
+
+    private static void check(java.util.List<String> problems, String vein, String field, int expected, int got) {
+        if (expected != got) problems.add(vein + ": " + field + " expected " + expected + " got " + got);
+    }
+
     @GameTest(template = T)
     public static void montaneHematiteMatchesJson(GameTestHelper h) {
         VeinInfo v = vein(h, scan(h), "vein/montane_hematite");
