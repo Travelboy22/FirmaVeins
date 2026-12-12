@@ -70,7 +70,7 @@ pages.
 | Option | Default | What it does |
 |---|---|---|
 | `show_biome_list` | `true` | List the biomes when hovering the "Where" line. |
-| `max_biomes_listed` | `16` (0 to 500) | At most this many biome names in that list; the rest are counted. |
+| `max_biomes_listed` | `16` (0 to 500) | About this many biome names show at once; scroll the mouse wheel over the "Where" line to see the rest. |
 | `field_guide_button` | `true` | Show the Field Guide button on veins whose ore has a guide page. |
 | `show_rock_veins` | `true` | Also show veins that place no ore (TFC's granite, diorite and gabbro dikes and gravel veins). |
 | `hidden_veins` | `[]` | Placed feature ids to hide on this client, e.g. `["tfc:vein/gravel"]`. |

@@ -310,13 +310,15 @@ public class VeinEmiRecipe implements EmiRecipe {
         y = line(widgets, font, y, Component.translatable("firmaveins.rarity", vein.rarity()),
             List.of(Component.translatable("firmaveins.rarity.tooltip", vein.rarity())));
         y = line(widgets, font, y, heightLine(), List.of(heightTooltip()));
-        List<Component> whereTip = whereTooltip();
-        for (String part : whereLines()) {
+        List<String> where = whereLines();
+        List<Component> whereHead = new ArrayList<>();
+        whereHead.add(whereLine(true));
+        whereHead.addAll(whereGroups());
+        List<WhereWidget.Row> whereRows = biomeRows();
+        widgets.add(new WhereWidget(0, y - 1, WIDTH - 14, where.size() * 10, whereHead, whereRows,
+            windowFor(whereRows, FirmaVeinsConfig.MAX_BIOMES_LISTED.get())));
+        for (String part : where) {
             widgets.addText(Component.literal(part), 0, y, TEXT, false);
-            List<Component> tip = new ArrayList<>();
-            tip.add(whereLine(true));
-            tip.addAll(whereTip);
-            widgets.addTooltipText(tip, 0, y - 1, WIDTH - 14, 10);
             y += 10;
         }
         if (vein.nearLava()) {
@@ -426,8 +428,8 @@ public class VeinEmiRecipe implements EmiRecipe {
         return Component.translatable("firmaveins.where", joined);
     }
 
-    /** The groups with their biome counts, then the biomes by dimension (and any that no dimension generates). */
-    private List<Component> whereTooltip() {
+    /** The groups with their biome counts, for the top of the "Where" tooltip. */
+    private List<Component> whereGroups() {
         List<Component> tip = new ArrayList<>();
         for (ResourceLocation group : vein.groups()) {
             tip.add(Component.translatable("firmaveins.where.group", groupName(group), ClientVeinData.biomesOf(group).size())
@@ -436,41 +438,56 @@ public class VeinEmiRecipe implements EmiRecipe {
         if (!vein.directBiomes().isEmpty()) {
             tip.add(Component.translatable("firmaveins.where.direct.tooltip", vein.directBiomes().size()).withStyle(ChatFormatting.GRAY));
         }
+        return tip;
+    }
+
+    /** Every biome by dimension (and any that no dimension generates), a heading per dimension, a few names per row. */
+    private List<WhereWidget.Row> biomeRows() {
+        List<WhereWidget.Row> rows = new ArrayList<>();
         Set<ResourceLocation> biomes = allBiomes();
-        if (!FirmaVeinsConfig.SHOW_BIOME_LIST.get() || biomes.isEmpty()) return tip;
+        if (!FirmaVeinsConfig.SHOW_BIOME_LIST.get() || biomes.isEmpty()) return rows;
         Map<ResourceLocation, List<ResourceLocation>> byDimension = ClientVeinData.byDimension(biomes);
         Set<ResourceLocation> nowhere = new LinkedHashSet<>(biomes);
         byDimension.values().forEach(nowhere::removeAll);
         byDimension.forEach((dimension, list) -> {
-            tip.add(Component.translatable("firmaveins.where.dimension", dimensionName(dimension), list.size()).withStyle(ChatFormatting.GOLD));
-            addBiomeRows(tip, list);
+            rows.add(new WhereWidget.Row(Component.translatable("firmaveins.where.dimension", dimensionName(dimension), list.size())
+                .withStyle(ChatFormatting.GOLD), 0));
+            addBiomeRows(rows, list);
         });
         if (!nowhere.isEmpty()) {
-            tip.add(Component.translatable("firmaveins.where.nowhere", nowhere.size()).withStyle(ChatFormatting.GOLD));
-            addBiomeRows(tip, nowhere);
+            rows.add(new WhereWidget.Row(Component.translatable("firmaveins.where.nowhere", nowhere.size()).withStyle(ChatFormatting.GOLD), 0));
+            addBiomeRows(rows, nowhere);
         }
-        return tip;
+        return rows;
     }
 
-    /** Biome names, a few per line, up to the configured limit, then "and N more". */
-    private static void addBiomeRows(List<Component> tip, java.util.Collection<ResourceLocation> biomes) {
-        int max = FirmaVeinsConfig.MAX_BIOMES_LISTED.get();
-        int i = 0;
+    /** Biome names, a few per row, rows short enough that a tooltip beside the recipe page needn't wrap them. */
+    private static void addBiomeRows(List<WhereWidget.Row> rows, java.util.Collection<ResourceLocation> biomes) {
+        Font font = Minecraft.getInstance().font;
         StringBuilder row = new StringBuilder();
+        int count = 0;
         for (ResourceLocation biome : biomes) {
-            if (i++ >= max) break;
             String name = biomeName(biome).getString();
-            if (row.length() > 0 && row.length() + name.length() > 40) {
-                tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
+            if (row.length() > 0 && font.width(row + ", " + name) > 150) {
+                rows.add(new WhereWidget.Row(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY), count));
                 row.setLength(0);
+                count = 0;
             }
             if (row.length() > 0) row.append(", ");
             row.append(name);
+            count++;
         }
-        if (row.length() > 0) tip.add(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY));
-        if (biomes.size() > max) {
-            tip.add(Component.translatable("firmaveins.where.more", biomes.size() - max).withStyle(ChatFormatting.DARK_GRAY));
+        if (row.length() > 0) rows.add(new WhereWidget.Row(Component.literal(row.toString()).withStyle(ChatFormatting.DARK_GRAY), count));
+    }
+
+    /** How many rows to show at once: as many as it takes to name the first {@code maxBiomes} biomes. */
+    static int windowFor(List<WhereWidget.Row> rows, int maxBiomes) {
+        int named = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            named += rows.get(i).biomes();
+            if (named >= maxBiomes) return i + 1;
         }
+        return rows.size();
     }
 
     static Component biomeName(ResourceLocation biome) {

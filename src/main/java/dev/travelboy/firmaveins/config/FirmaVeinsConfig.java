@@ -25,7 +25,7 @@ public final class FirmaVeinsConfig {
             .comment("List the biomes a vein generates in when hovering its \"Where\" line. Default: true")
             .define("show_biome_list", true);
         MAX_BIOMES_LISTED = b
-            .comment("At most this many biome names in that list; the rest are counted. Default: 16, range 0 to 500")
+            .comment("About this many biome names show at once in that list; scroll the mouse wheel over the line to see the rest. Default: 16, range 0 to 500")
             .defineInRange("max_biomes_listed", 16, 0, 500);
         FIELD_GUIDE_BUTTON = b
             .comment("Show a button that opens the TerraFirmaCraft Field Guide at the ore's page, where it has one. Default: true")

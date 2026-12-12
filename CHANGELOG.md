@@ -1,3 +1,17 @@
+# Firma Veins for EMI 1.0.4 (Minecraft 1.21.1, NeoForge)
+
+## Added
+
+- The biome list in the "Where" tooltip scrolls. Hover the "Where" line and turn the mouse wheel to move through
+  every biome the vein generates in; the tooltip says how many are above and below. The dimension heading stays on
+  top while you scroll, and each new hover starts at the top. Scrolling anywhere else on the page still turns EMI
+  pages as before.
+- `max_biomes_listed` (default 16) now sets about how many biomes show at once, instead of cutting the list.
+
+## Changed
+
+- Biome rows are split by their width on screen, so a row no longer wraps onto a second line in a small window.
+
 # Firma Veins for EMI 1.0.3 (Minecraft 1.21.1, NeoForge)
 
 ## Fixed
